@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUGARDASH - Expert System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'sugar-dark': '#1a1a2e',
+                        'sugar-card': '#16213e',
+                        'sugar-accent': '#e94560',
+                        'sugar-blue': '#0f3460'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #1a1a2e; }
+        .glass-dark { background: rgba(22, 33, 62, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .nav-item.active { background-color: #e94560; color: white; }
+        .progress-bar { transition: width 1.5s ease-in-out; }
+        .page-section { display: none; }
+        .page-section.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .summary-card { background: linear-gradient(145deg, rgba(22, 33, 62, 1), rgba(15, 52, 96, 0.8)); border: 1px solid rgba(59, 130, 246, 0.3); }
+        .milestone-card { background: #16213e; border-left: 4px solid #4ade80; }
+        .milestone-card.late { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+        .ai-expert-box { background: linear-gradient(135deg, rgba(109, 40, 217, 0.1), rgba(236, 72, 153, 0.05)); border: 1px solid rgba(147, 51, 234, 0.3); }
+
+        .inv-card-gula { background: linear-gradient(135deg, #fff7ed, #fed7aa); color: #9a3412; border: 1px solid #fdba74; }
+        .inv-card-tetes { background: linear-gradient(135deg, #1e1b4b, #312e81); color: #c7d2fe; border: 1px solid #4338ca; }
+        .inv-card-kapur { background: linear-gradient(135deg, #f3f4f6, #e5e7eb); color: #374151; border: 1px solid #9ca3af; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a2e; }
+        ::-webkit-scrollbar-thumb { background: #e94560; border-radius: 4px; }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-sugar-dark fixed h-full flex flex-col shadow-xl z-50">
+        <div class="p-6 border-b border-gray-700">
+            <div class="flex items-center gap-3">
+                <div class="bg-sugar-accent p-2 rounded-lg"><i class="fas fa-brain text-white text-xl"></i></div>
+                <div>
+                    <h1 class="text-xl font-bold text-white">SUGARDASH</h1>
+                    <p class="text-xs text-gray-400">Expert System</p>
+                </div>
+            </div>
+        </div>
+        <nav class="flex-1 p-4 space-y-2" id="mainNav">
+            <button onclick="navigateTo('home')" class="nav-item active w-full text-left flex items-center gap-3 p-3 rounded-lg transition hover:bg-sugar-blue"><i class="fas fa-home"></i> Dashboard Utama</button>
+            <button onclick="navigateTo('operasional')" class="nav-item w-full text-left flex items-center gap-3 p-3 rounded-lg transition hover:bg-sugar-blue"><i class="fas fa-industry"></i> Kinerja Operasional</button>
+            <button onclick="navigateTo('persiapan')" class="nav-item w-full text-left flex items-center gap-3 p-3 rounded-lg transition hover:bg-sugar-blue"><i class="fas fa-tools"></i> Persiapan Pabrik</button>
+            <button onclick="navigateTo('inventory')" class="nav-item w-full text-left flex items-center gap-3 p-3 rounded-lg transition hover:bg-sugar-blue"><i class="fas fa-boxes-stacked"></i> Product Inventory</button>
+            <button onclick="navigateTo('keuangan')" class="nav-item w-full text-left flex items-center gap-3 p-3 rounded-lg transition hover:bg-sugar-blue"><i class="fas fa-wallet"></i> Kinerja Keuangan</button>
+            <button onclick="checkPassword()" class="nav-item w-full text-left flex items-center gap-3 p-3 rounded-lg transition hover:bg-sugar-blue"><i class="fas fa-sliders-h"></i> Pengaturan</button>
+        </nav>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 ml-64 p-8">
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h2 class="text-2xl font-bold text-white" id="pageTitle">Dashboard Utama</h2>
+                <p class="text-gray-400" id="pageSubtitle">Analisis Sistem Pakar Gula.</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="syncStatus" class="text-xs text-gray-500 bg-sugar-card px-3 py-1 rounded-full"><i class="fas fa-wifi mr-1"></i> Initializing...</span>
+            </div>
+        </header>
+
+        <div id="contentArea">
+            
+            <!-- HOME -->
+            <section id="home" class="page-section active">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="summary-card p-6 rounded-xl" id="card-maintenance">
+                        <div class="flex justify-between items-start mb-4"><div><h4 class="text-gray-400 text-sm font-bold">Maintenance Pabrik</h4><p class="text-xs text-gray-500">Progress Fisik</p></div><i class="fas fa-wrench text-3xl text-blue-400 opacity-50"></i></div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-end"><span class="text-xs text-gray-500">Target:</span><span class="text-lg font-bold text-white" id="sum-maint-target">-</span></div>
+                            <div class="flex justify-between items-end"><span class="text-xs text-gray-500">Realisasi:</span><span class="text-lg font-bold text-blue-400" id="sum-maint-real">-</span></div>
+                            <div class="flex justify-between items-end border-t border-gray-700 pt-2 mt-2"><span class="text-xs text-gray-400 font-semibold">DEVISAI:</span><span class="text-xl font-bold" id="sum-maint-deviasi">-</span></div>
+                        </div>
+                    </div>
+                    <div class="summary-card p-6 rounded-xl" id="card-investasi">
+                        <div class="flex justify-between items-start mb-4"><div><h4 class="text-gray-400 text-sm font-bold">PR Investasi</h4><p class="text-xs text-gray-500">Paket/Buah</p></div><i class="fas fa-chart-line text-3xl text-green-400 opacity-50"></i></div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-end"><span class="text-xs text-gray-500">Target:</span><span class="text-lg font-bold text-white" id="sum-inv-target">-</span></div>
+                            <div class="flex justify-between items-end"><span class="text-xs text-gray-500">Realisasi:</span><span class="text-lg font-bold text-green-400" id="sum-inv-real">-</span></div>
+                            <div class="flex justify-between items-end border-t border-gray-700 pt-2 mt-2"><span class="text-xs text-gray-400 font-semibold">PERSEN:</span><span class="text-xl font-bold" id="sum-inv-pct">-</span></div>
+                        </div>
+                    </div>
+                    <div class="summary-card p-6 rounded-xl" id="card-eksploitasi">
+                        <div class="flex justify-between items-start mb-4"><div><h4 class="text-gray-400 text-sm font-bold">Eksploitasi</h4><p class="text-xs text-gray-500">Paket/Buah</p></div><i class="fas fa-hard-hat text-3xl text-yellow-400 opacity-50"></i></div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-end"><span class="text-xs text-gray-500">Target:</span><span class="text-lg font-bold text-white" id="sum-eks-target">-</span></div>
+                            <div class="flex justify-between items-end"><span class="text-xs text-gray-500">Realisasi:</span><span class="text-lg font-bold text-yellow-400" id="sum-eks-real">-</span></div>
+                            <div class="flex justify-between items-end border-t border-gray-700 pt-2 mt-2"><span class="text-xs text-gray-400 font-semibold">PERSEN:</span><span class="text-xl font-bold" id="sum-eks-pct">-</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ai-expert-box p-6 rounded-xl mb-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2"><i class="fas fa-user-tie text-purple-400 text-lg"></i><h3 class="font-bold text-white text-lg">Analisis AI Ahli Gula</h3></div>
+                        <button onclick="runExpertAI()" class="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded-lg text-xs font-semibold transition"><i class="fas fa-cogs mr-1"></i> Analisis</button>
+                    </div>
+                    <div id="aiHomeContent" class="text-sm text-gray-200 space-y-4"><p class="text-gray-400 italic">Sistem siap menganalisis...</p></div>
+                </div>
+            </section>
+
+            <!-- OPERASIONAL -->
+            <section id="operasional" class="page-section">
+                <h3 class="font-bold text-lg mb-4 text-blue-400"><i class="fas fa-industry mr-2"></i>Data Operasional Pabrik</h3>
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
+                    <div class="ops-card p-4 rounded-xl" id="card-tebu"><h4 class="text-gray-400 text-xs">Tebu Giling</h4><h2 class="text-2xl font-bold text-blue-400 my-2" id="val-tebu">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Target: <span id="tgt-tebu" class="text-white">-</span></span><span id="pct-tebu" class="font-bold">-</span></div></div>
+                    <div class="ops-card p-4 rounded-xl" id="card-gula"><h4 class="text-gray-400 text-xs">Hasil Gula</h4><h2 class="text-2xl font-bold text-green-400 my-2" id="val-gula">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Target: <span id="tgt-gula" class="text-white">-</span></span><span id="pct-gula" class="font-bold">-</span></div></div>
+                    <div class="ops-card p-4 rounded-xl" id="card-rendemen"><h4 class="text-gray-400 text-xs">Rendemen</h4><h2 class="text-2xl font-bold text-yellow-400 my-2" id="val-rendemen">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Target: <span id="tgt-rendemen" class="text-white">-</span></span><span id="pct-rendemen" class="font-bold">-</span></div></div>
+                    <div class="ops-card p-4 rounded-xl" id="card-tetes"><h4 class="text-gray-400 text-xs">Produksi Tetes</h4><h2 class="text-2xl font-bold text-purple-400 my-2" id="val-tetes">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Target: <span id="tgt-tetes" class="text-white">-</span></span><span id="pct-tetes" class="font-bold">-</span></div></div>
+                    <div class="ops-card p-4 rounded-xl" id="card-kis"><h4 class="text-gray-400 text-xs">KIS/KES</h4><h2 class="text-2xl font-bold text-cyan-400 my-2" id="val-kis">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Target: <span id="tgt-kis" class="text-white">-</span></span><span id="pct-kis" class="font-bold">-</span></div></div>
+                    <div class="ops-card p-4 rounded-xl" id="card-jamti"><h4 class="text-gray-400 text-xs">Jamti A/B <span class="text-red-300 text-[10px]">(Max)</span></h4><h2 class="text-2xl font-bold text-red-400 my-2" id="val-jamti">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Batas: <span id="tgt-jamti" class="text-white">-</span></span><span id="pct-jamti" class="font-bold">-</span></div></div>
+                    <div class="ops-card p-4 rounded-xl" id="card-or"><h4 class="text-gray-400 text-xs">OR (Olah Rate)</h4><h2 class="text-2xl font-bold text-orange-400 my-2" id="val-or">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Target: <span id="tgt-or" class="text-white">-</span></span><span id="pct-or" class="font-bold">-</span></div></div>
+                    <div class="ops-card p-4 rounded-xl" id="card-losses"><h4 class="text-gray-400 text-xs">Total Losses</h4><h2 class="text-2xl font-bold text-gray-400 my-2" id="val-losses">-</h2><div class="flex justify-between text-xs text-gray-500"><span>Target: <span id="tgt-losses" class="text-white">-</span></span><span id="pct-losses" class="font-bold">-</span></div></div>
+                </div>
+                <div class="ai-expert-box p-6 rounded-xl"><h3 class="font-bold text-white mb-2"><i class="fas fa-robot mr-2"></i>Analisis Kinerja</h3><div id="aiOperasionalContent" class="text-sm text-gray-300"></div></div>
+            </section>
+
+            <!-- PERSIAPAN PABRIK -->
+            <section id="persiapan" class="page-section">
+                <h3 class="font-bold text-lg mb-4 text-white"><i class="fas fa-calendar-alt mr-2"></i>Milestone Persiapan</h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <div class="milestone-card p-4 rounded-lg" id="card-overhaul"><h4 class="text-sm font-bold text-gray-300">Start Overhaul</h4><p class="text-xs text-gray-500 mt-1">Target: <span id="tgl-overhaul-target" class="text-white">-</span></p><p class="text-xs text-gray-500">Realisasi: <span id="tgl-overhaul-real" class="text-green-400 font-bold">-</span></p><p class="text-xs mt-2 font-semibold" id="status-overhaul">-</p></div>
+                    <div class="milestone-card p-4 rounded-lg" id="card-slow"><h4 class="text-sm font-bold text-gray-300">Slow Firing</h4><p class="text-xs text-gray-500 mt-1">Target: <span id="tgl-slow-target" class="text-white">-</span></p><p class="text-xs text-gray-500">Realisasi: <span id="tgl-slow-real" class="text-green-400 font-bold">-</span></p><p class="text-xs mt-2 font-semibold" id="status-slow">-</p></div>
+                    <div class="milestone-card p-4 rounded-lg" id="card-steam"><h4 class="text-sm font-bold text-gray-300">Steam Test</h4><p class="text-xs text-gray-500 mt-1">Target: <span id="tgl-steam-target" class="text-white">-</span></p><p class="text-xs text-gray-500">Realisasi: <span id="tgl-steam-real" class="text-green-400 font-bold">-</span></p><p class="text-xs mt-2 font-semibold" id="status-steam">-</p></div>
+                    <div class="milestone-card p-4 rounded-lg" id="card-giling"><h4 class="text-sm font-bold text-gray-300">Start Giling</h4><p class="text-xs text-gray-500 mt-1">Target: <span id="tgl-giling-target" class="text-white">-</span></p><p class="text-xs text-gray-500">Realisasi: <span id="tgl-giling-real" class="text-green-400 font-bold">-</span></p><p class="text-xs mt-2 font-semibold" id="status-giling">-</p></div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6 mb-6">
+                    <div class="glass-dark p-6 rounded-xl border-t-4 border-green-500"><h3 class="font-bold text-lg mb-4 text-green-400"><i class="fas fa-wrench mr-2"></i>Progress Maintenance</h3><div style="height: 300px;"><canvas id="chartMaintenance"></canvas></div><div id="listMaintenance" class="mt-4 space-y-2 text-sm max-h-40 overflow-y-auto"></div></div>
+                    <div class="glass-dark p-6 rounded-xl border-t-4 border-yellow-500"><h3 class="font-bold text-lg mb-4 text-yellow-400"><i class="fas fa-truck mr-2"></i>Progress Procurement</h3><div style="height: 300px;"><canvas id="chartProcurement"></canvas></div><div id="listProcurement" class="mt-4 space-y-2 text-sm max-h-40 overflow-y-auto"></div></div>
+                </div>
+            </section>
+
+            <!-- PRODUCT INVENTORY -->
+            <section id="inventory" class="page-section">
+                <h3 class="font-bold text-lg mb-6 text-white"><i class="fas fa-boxes-stacked mr-2"></i>Product Inventory Status</h3>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                    <!-- Card Gula -->
+                    <div class="inv-card-gula p-6 rounded-2xl shadow-xl relative overflow-hidden">
+                        <div class="absolute top-0 right-0 opacity-10 mt-[-20px] mr-[-20px]"><i class="fas fa-cubes text-9xl"></i></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center gap-3 mb-4 border-b border-orange-300/30 pb-2"><i class="fas fa-cubes text-2xl"></i><div><h4 class="font-bold text-xl">GULA</h4><p class="text-xs opacity-75">Kristal Putih</p></div></div>
+                            <div class="grid grid-cols-2 gap-6 mt-4">
+                                <div><p class="text-xs opacity-75 uppercase font-semibold">Persediaan</p><p class="text-2xl font-bold" id="inv-gula-stock">- <span class="text-sm font-normal">Kw</span></p></div>
+                                <div><p class="text-xs opacity-75 uppercase font-semibold">DO Terbit</p><p class="text-2xl font-bold" id="inv-gula-do">- <span class="text-sm font-normal">Kw</span></p></div>
+                                <div><p class="text-xs opacity-75 uppercase font-semibold">Sisa DO</p><p class="text-2xl font-bold text-blue-900" id="inv-gula-sisa">- <span class="text-sm font-normal">Kw</span></p></div>
+                                <div><p class="text-xs opacity-75 uppercase font-semibold">Free Stock</p><p class="text-3xl font-bold text-green-800" id="inv-gula-free">- <span class="text-sm font-normal">Kw</span></p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Card Tetes -->
+                    <div class="inv-card-tetes p-6 rounded-2xl shadow-xl relative overflow-hidden">
+                        <div class="absolute top-0 right-0 opacity-10 mt-[-20px] mr-[-20px]"><i class="fas fa-tint text-9xl"></i></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center gap-3 mb-4 border-b border-indigo-300/30 pb-2"><i class="fas fa-fill-drip text-2xl text-yellow-400"></i><div><h4 class="font-bold text-xl text-white">TETES</h4><p class="text-xs opacity-75 text-gray-300">Molasses</p></div></div>
+                            <div class="grid grid-cols-2 gap-6 mt-4">
+                                <div><p class="text-xs opacity-75 uppercase font-semibold text-gray-400">Persediaan</p><p class="text-2xl font-bold text-white" id="inv-tetes-stock">- <span class="text-sm font-normal text-gray-400">Ton</span></p></div>
+                                <div><p class="text-xs opacity-75 uppercase font-semibold text-gray-400">DO Terbit</p><p class="text-2xl font-bold text-white" id="inv-tetes-do">- <span class="text-sm font-normal text-gray-400">Ton</span></p></div>
+                                <div><p class="text-xs opacity-75 uppercase font-semibold text-gray-400">Sisa DO</p><p class="text-2xl font-bold text-yellow-300" id="inv-tetes-sisa">- <span class="text-sm font-normal text-gray-400">Ton</span></p></div>
+                                <div><p class="text-xs opacity-75 uppercase font-semibold text-gray-400">Free Stock</p><p class="text-3xl font-bold text-green-400" id="inv-tetes-free">- <span class="text-sm font-normal text-gray-400">Ton</span></p></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Card Kapur -->
+                <div class="inv-card-kapur p-6 rounded-2xl shadow-xl mb-8">
+                    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3"><div class="bg-gray-300 p-3 rounded-full text-gray-700"><i class="fas fa-mountain text-2xl"></i></div><div><h4 class="font-bold text-xl text-gray-800">KAPUR</h4><p class="text-xs text-gray-500">Material Pabrik</p></div></div>
+                        <div class="grid grid-cols-3 gap-8 w-full md:w-auto text-center">
+                            <div><p class="text-xs text-gray-500 uppercase font-semibold">Persediaan</p><p class="text-2xl font-bold text-gray-800" id="inv-kapur-stock">- <span class="text-sm font-normal">Ton</span></p></div>
+                            <div><p class="text-xs text-gray-500 uppercase font-semibold">Pemakaian</p><p class="text-2xl font-bold text-blue-700" id="inv-kapur-pakai">- <span class="text-sm font-normal">Ton</span></p></div>
+                            <div><p class="text-xs text-gray-500 uppercase font-semibold">Sisa</p><p class="text-2xl font-bold text-red-700" id="inv-kapur-sisa">- <span class="text-sm font-normal">Ton</span></p></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KEUANGAN -->
+            <section id="keuangan" class="page-section">
+                <div class="glass-dark p-6 rounded-xl mb-6 border-t-4 border-red-500">
+                    <h3 class="font-bold text-lg mb-4 text-red-400"><i class="fas fa-wallet mr-2"></i>Grafik Keuangan</h3>
+                    <div style="height: 450px;"><canvas id="chartKeuangan"></canvas></div>
+                </div>
+            </section>
+
+            <!-- PENGATURAN -->
+            <section id="pengaturan" class="page-section">
+                <div class="glass-dark p-6 rounded-xl">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="font-bold text-lg">Pengaturan Admin</h3>
+                        <span class="text-xs text-green-400"><i class="fas fa-lock-open mr-1"></i> Access Granted</span>
+                    </div>
+                    <label class="block text-gray-400 text-sm mb-2">URL Google Sheet (CSV Published)</label>
+                    <input type="text" id="inputSheetUrl" class="w-full bg-sugar-dark border border-gray-700 rounded-lg p-3 text-white mb-4 text-xs" placeholder="Paste Link CSV Disini">
+                    <button onclick="loadSheetData()" class="bg-sugar-accent hover:bg-pink-600 px-6 py-2 rounded-lg font-semibold transition">Simpan & Ambil Data</button>
+                    
+                    <div class="mt-6 text-xs text-gray-500 bg-sugar-dark p-4 rounded border border-gray-800">
+                        <p class="font-bold text-yellow-400 mb-2">Perbaikan Error:</p>
+                        <p>Jika data tidak muncul, pastikan Header Kolom di Sheet mengandung kata kunci ini:</p>
+                        <ul class="list-disc list-inside mt-2">
+                            <li><strong>Kategori</strong>: Isi dengan "Inventory"</li>
+                            <li><strong>Nama Item</strong>: Isi dengan "Gula", "Tetes", atau "Kapur"</li>
+                            <li><strong>Persediaan</strong>: Bisa ditulis "Persediaan", "Stock", atau "Stok"</li>
+                            <li><strong>DO Terbit</strong>: Bisa ditulis "DO Terbit", "DO", atau "Delivery Order"</li>
+                            <li><strong>Free Stock</strong>: Bisa ditulis "Free Stock", "Free", atau "Ready"</li>
+                            <li><strong>Pemakaian</strong>: Bisa ditulis "Pemakaian" atau "Pakai"</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // ==========================================
+        // KONFIGURASI & VARIABEL
+        // ==========================================
+        const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRJsjpWR-UY6eYcHuN0tbaMOOnh5epobM4VoXkVY2jK-jWVksIYuZvVrVl7_rbdiLrH3D-nGuWV9Ble/pub?gid=0&single=true&output=csv";
+        const ADMIN_PASSWORD = "123456"; 
+        let rawData = [];
+        let analysisCache = {}; 
+        
+        Chart.register(ChartDataLabels);
+
+        const DUMMY_DATA = [
+            { Kategori: 'Summary', 'Nama Item': 'Maintenance Pabrik', Target: 100, Realisasi: 75.20, Satuan: '%' },
+            { Kategori: 'Summary', 'Nama Item': 'PR Investasi Pabrik', Target: 50, Realisasi: 30, Satuan: 'Paket' },
+            { Kategori: 'Summary', 'Nama Item': 'Eksploitasi', Target: 30, Realisasi: 10, Satuan: 'Paket' },
+            { Kategori: 'Inventory', 'Nama Item': 'Gula', Persediaan: 5000, 'DO Terbit': 2000, 'Sisa DO': 500, 'Free Stock': 3500, Satuan: 'Kw' },
+            { Kategori: 'Inventory', 'Nama Item': 'Tetes', Persediaan: 1200, 'DO Terbit': 800, 'Sisa DO': 100, 'Free Stock': 400, Satuan: 'Ton' },
+            { Kategori: 'Inventory', 'Nama Item': 'Kapur', Persediaan: 300, Pemakaian: 50, Sisa: 250, Satuan: 'Ton' }
+        ];
+
+        // ==========================================
+        // FUNGSI UTILITAS (ROBUST)
+        // ==========================================
+        function navigateTo(pageId) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            const navMap = { 'home': 0, 'operasional': 1, 'persiapan': 2, 'inventory': 3, 'keuangan': 4, 'pengaturan': 5 };
+            if (navMap[pageId] !== undefined) document.querySelectorAll('.nav-item')[navMap[pageId]].classList.add('active');
+        }
+        function checkPassword() {
+            const pass = prompt("Masukkan Password Admin:");
+            if (pass === ADMIN_PASSWORD) navigateTo('pengaturan');
+            else if (pass !== null) alert("Password Salah!");
+        }
+        function clean(str) { return str ? str.toString().toLowerCase().trim() : ""; }
+        function parseNum(val) { if (!val) return 0; let str = val.toString().replace(/\./g, '').replace(',', '.'); return parseFloat(str) || 0; }
+        function parseDate(val) { if (!val) return null; const date = new Date(val); return isNaN(date.getTime()) ? null : date; }
+        function formatDateDisplay(val) { if(!val) return "-"; const d = parseDate(val); if(!d) return "-"; return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); }
+        
+        // Fungsi Pencari Kolom Fleksibel
+        function getColumnValue(row, possibleNames) {
+            for (let key in row) {
+                let cleanKey = clean(key);
+                for (let name of possibleNames) {
+                    if (cleanKey.includes(clean(name))) return row[key];
+                }
+            }
+            return null; // Kembalikan null jika tidak ketemu
+        }
+
+        // Helper spesifik untuk memudahkan
+        function getCol(row, names) { return getColumnValue(row, names); }
+        function getTarget(row) { return getCol(row, ['target', 'rkap']); }
+        function getRealisasi(row) { return getCol(row, ['realisasi', 'progress', 'achieve']); }
+        function getKategori(row) { return getCol(row, ['kategori', 'category']); }
+        function getNama(row) { return getCol(row, ['nama', 'item', 'pekerjaan']); }
+        function getSatuan(row) { return getCol(row, ['satuan', 'unit']); }
+
+        // ==========================================
+        // LOAD DATA
+        // ==========================================
+        function loadSheetData() {
+            const url = document.getElementById('inputSheetUrl').value || SHEET_URL;
+            document.getElementById('syncStatus').innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Syncing...';
+            Papa.parse(url, {
+                download: true, header: true,
+                complete: function(results) {
+                    let validData = results.data.filter(r => getKategori(r)); 
+                    if (validData.length > 0) { rawData = validData; document.getElementById('syncStatus').innerHTML = '<i class="fas fa-check-circle mr-1 text-green-400"></i> Synced'; }
+                    else { useDummyData(); document.getElementById('syncStatus').innerHTML = '<i class="fas fa-exclamation-triangle mr-1 text-yellow-400"></i> Mode Demo'; }
+                    processData();
+                },
+                error: function(err) { console.error(err); useDummyData(); processData(); }
+            });
+        }
+        function useDummyData() { rawData = DUMMY_DATA; }
+
+        // ==========================================
+        // PROSES UTAMA
+        // ==========================================
+        function processData() {
+            const summary = rawData.filter(d => clean(getKategori(d)) === 'summary');
+            const milestones = rawData.filter(d => clean(getKategori(d)) === 'milestone');
+            const ops = rawData.filter(d => clean(getKategori(d)) === 'operasional');
+            const maint = rawData.filter(d => clean(getKategori(d)) === 'maintenance');
+            const proc = rawData.filter(d => clean(getKategori(d)) === 'procurement');
+            const keu = rawData.filter(d => clean(getKategori(d)) === 'keuangan');
+            const inventory = rawData.filter(d => clean(getKategori(d)) === 'inventory');
+
+            analysisCache.maint = summary.find(d => clean(getNama(d)).includes('maintenance'));
+            analysisCache.ops = ops;
+            analysisCache.milestones = milestones;
+
+            renderHomeSummary(summary);
+            renderMilestones(milestones);
+            renderOperasionalCards(ops);
+            renderInventory(inventory); // Proses Inventory
+            
+            renderChart('chartMaintenance', maint, ['#10B981', '#059669']);
+            renderChart('chartProcurement', proc, ['#F59E0B', '#D97706']);
+            renderChart('chartKeuangan', keu, ['#EF4444', '#DC2626']);
+
+            renderMaintenanceDetail(maint);
+            renderList('listProcurement', proc, 'yellow');
+            
+            runExpertAI(); 
+        }
+
+        // ==========================================
+        // RENDER INVENTORY (FLEKSIBEL)
+        // ==========================================
+        function renderInventory(data) {
+            const gula = data.find(d => clean(getNama(d)).includes('gula'));
+            const tetes = data.find(d => clean(getNama(d)).includes('tetes'));
+            const kapur = data.find(d => clean(getNama(d)).includes('kapur'));
+
+            // Render Gula
+            if(gula) {
+                document.getElementById('inv-gula-stock').innerText = parseNum(getCol(gula, ['persediaan', 'stock', 'stok'])).toLocaleString('id-ID');
+                document.getElementById('inv-gula-do').innerText = parseNum(getCol(gula, ['do terbit', 'do', 'delivery'])).toLocaleString('id-ID');
+                document.getElementById('inv-gula-sisa').innerText = parseNum(getCol(gula, ['sisa do', 'sisa'])).toLocaleString('id-ID');
+                document.getElementById('inv-gula-free').innerText = parseNum(getCol(gula, ['free stock', 'free', 'ready'])).toLocaleString('id-ID');
+            }
+
+            // Render Tetes
+            if(tetes) {
+                document.getElementById('inv-tetes-stock').innerText = parseNum(getCol(tetes, ['persediaan', 'stock', 'stok'])).toLocaleString('id-ID');
+                document.getElementById('inv-tetes-do').innerText = parseNum(getCol(tetes, ['do terbit', 'do', 'delivery'])).toLocaleString('id-ID');
+                document.getElementById('inv-tetes-sisa').innerText = parseNum(getCol(tetes, ['sisa do', 'sisa'])).toLocaleString('id-ID');
+                document.getElementById('inv-tetes-free').innerText = parseNum(getCol(tetes, ['free stock', 'free', 'ready'])).toLocaleString('id-ID');
+            }
+
+            // Render Kapur
+            if(kapur) {
+                document.getElementById('inv-kapur-stock').innerText = parseNum(getCol(kapur, ['persediaan', 'stock', 'stok'])).toLocaleString('id-ID');
+                document.getElementById('inv-kapur-pakai').innerText = parseNum(getCol(kapur, ['pemakaian', 'pakai', 'usage'])).toLocaleString('id-ID');
+                document.getElementById('inv-kapur-sisa').innerText = parseNum(getCol(kapur, ['sisa', 'balance'])).toLocaleString('id-ID');
+            }
+        }
+
+        // ==========================================
+        // RENDER FUNCTIONS (LAINNYA)
+        // ==========================================
+        function renderHomeSummary(data) {
+            const maint = data.find(d => clean(getNama(d)).includes('maintenance'));
+            if(maint) {
+                const t = parseNum(getTarget(maint)); const r = parseNum(getRealisasi(maint));
+                const deviasi = r - t;
+                document.getElementById('sum-maint-target').innerText = t + "%";
+                document.getElementById('sum-maint-real').innerText = r.toFixed(2) + "%";
+                const elDev = document.getElementById('sum-maint-deviasi');
+                elDev.innerText = (deviasi >= 0 ? "+" : "") + deviasi.toFixed(2) + "%";
+                elDev.className = `text-xl font-bold ${deviasi < 0 ? 'text-red-400' : 'text-green-400'}`;
+            }
+            const inv = data.find(d => clean(getNama(d)).includes('investasi'));
+            if(inv) {
+                const t = parseNum(getTarget(inv)); const r = parseNum(getRealisasi(inv));
+                const sat = getSatuan(inv) || "Paket"; const pct = t > 0 ? (r/t)*100 : 0;
+                document.getElementById('sum-inv-target').innerText = t.toLocaleString('id-ID') + " " + sat;
+                document.getElementById('sum-inv-real').innerText = r.toLocaleString('id-ID') + " " + sat;
+                const elPct = document.getElementById('sum-inv-pct');
+                elPct.innerText = pct.toFixed(2) + "%";
+                elPct.className = `text-xl font-bold ${r < t ? 'text-red-400' : 'text-green-400'}`;
+            }
+            const eks = data.find(d => clean(getNama(d)).includes('eksploitasi'));
+            if(eks) {
+                const t = parseNum(getTarget(eks)); const r = parseNum(getRealisasi(eks));
+                const sat = getSatuan(eks) || "Paket"; const pct = t > 0 ? (r/t)*100 : 0;
+                document.getElementById('sum-eks-target').innerText = t.toLocaleString('id-ID') + " " + sat;
+                document.getElementById('sum-eks-real').innerText = r.toLocaleString('id-ID') + " " + sat;
+                const elPct = document.getElementById('sum-eks-pct');
+                elPct.innerText = pct.toFixed(2) + "%";
+                elPct.className = `text-xl font-bold ${r < t ? 'text-red-400' : 'text-green-400'}`;
+            }
+        }
+
+        function renderMilestones(data) {
+            const today = new Date(); today.setHours(0,0,0,0);
+            const items = [ { key: 'overhaul', name: 'Start Overhaul' }, { key: 'slow', name: 'Slow Firing' }, { key: 'steam', name: 'Steam Test' }, { key: 'giling', name: 'Start Giling' } ];
+            items.forEach(item => {
+                const found = data.find(d => clean(getNama(d)).includes(item.key));
+                if (found) {
+                    const tStr = getTarget(found); const rStr = getRealisasi(found);
+                    const tDate = parseDate(tStr); const rDate = parseDate(rStr);
+                    document.getElementById(`tgl-${item.key}-target`).innerText = formatDateDisplay(tStr);
+                    document.getElementById(`tgl-${item.key}-real`).innerText = rDate ? formatDateDisplay(rStr) : "Belum Selesai";
+                    const card = document.getElementById(`card-${item.key}`);
+                    const statusEl = document.getElementById(`status-${item.key}`);
+                    if (!rDate && tDate) {
+                        if (today > tDate) { card.classList.add('late'); statusEl.innerHTML = `<span class="text-red-400 font-bold">TERLAMBAT!</span>`; }
+                        else { card.classList.remove('late'); statusEl.innerHTML = `<span class="text-blue-400">On Progress</span>`; }
+                    } else if (rDate && tDate) {
+                         card.classList.remove('late');
+                         if (rDate > tDate) statusEl.innerHTML = `<span class="text-yellow-400">Selesai (Terlambat)</span>`;
+                         else statusEl.innerHTML = `<span class="text-green-400">Selesai Tepat Waktu</span>`;
+                    }
+                }
+            });
+        }
+
+        function renderOperasionalCards(data) {
+            const items = [
+                { key: 'tebu', name: 'Tebu Giling', color: 'blue' }, { key: 'gula', name: 'Hasil Gula', color: 'green' },
+                { key: 'rendemen', name: 'Rendemen', color: 'yellow' }, { key: 'tetes', name: 'Produksi Tetes', color: 'purple' },
+                { key: 'kis', name: 'KIS/KES', color: 'cyan' }, { key: 'jamti', name: 'Jamti A/B', color: 'red', logic: 'max' },
+                { key: 'or', name: 'OR', color: 'orange' }, { key: 'losses', name: 'Total Losses', color: 'gray' }
+            ];
+            items.forEach(item => {
+                const found = data.find(d => clean(getNama(d)).includes(item.key));
+                const elVal = document.getElementById(`val-${item.key}`);
+                if (found) {
+                    const t = parseNum(getTarget(found)); const r = parseNum(getRealisasi(found));
+                    const sat = getSatuan(found) || "";
+                    elVal.innerText = r.toLocaleString('id-ID') + " " + sat;
+                    document.getElementById(`tgt-${item.key}`).innerText = t.toLocaleString('id-ID') + " " + sat;
+                    let pct = (t > 0) ? Math.round((r/t)*100) : 0;
+                    const elPct = document.getElementById(`pct-${item.key}`);
+                    const elCard = document.getElementById(`card-${item.key}`);
+                    if (item.logic === 'max') {
+                        elPct.innerText = pct + "%";
+                        if (r > t) { elCard.classList.add('warning'); elPct.className = "font-bold text-red-500"; }
+                        else { elPct.className = "font-bold text-green-400"; elCard.classList.remove('warning'); }
+                    } else {
+                        elPct.innerText = pct + "%";
+                        if (pct < 100) { elPct.className = "font-bold text-yellow-400"; if (pct < 90) elCard.classList.add('warning'); }
+                        else { elPct.className = "font-bold text-green-400"; elCard.classList.remove('warning'); }
+                    }
+                }
+            });
+        }
+
+        function renderMaintenanceDetail(data) {
+            const c = document.getElementById('listMaintenance');
+            if(data.length === 0) { c.innerHTML = "<p class='text-gray-500 text-center'>Tidak ada data</p>"; return; }
+            c.innerHTML = data.map(item => {
+                const t = parseNum(getTarget(item)); const r = parseNum(getRealisasi(item));
+                const selisih = r - t; const nama = getNama(item);
+                return `<div class="bg-sugar-dark p-3 rounded-lg border-l-2 ${selisih < 0 ? 'border-red-500' : 'border-green-500'}">
+                    <div class="flex justify-between text-xs mb-1"><span class="font-semibold">${nama}</span><span class="${selisih < 0 ? 'text-red-400' : 'text-green-400'}">${selisih > 0 ? '+' : ''}${selisih.toFixed(2)}%</span></div>
+                    <div class="text-gray-500 text-[10px]">Target: ${t}% | Realisasi: ${r}%</div></div>`;
+            }).join('');
+        }
+
+        function renderList(containerId, data, color) {
+            const c = document.getElementById(containerId);
+            if(data.length === 0) { c.innerHTML = "<p class='text-gray-500 text-center'>Tidak ada data</p>"; return; }
+            c.innerHTML = data.map(item => {
+                const t = parseNum(getTarget(item)) || 100; const r = parseNum(getRealisasi(item));
+                const pct = Math.round((r/t)*100); const nama = getNama(item);
+                return `<div class="bg-sugar-dark p-3 rounded-lg border-l-2 border-${color}-500">
+                    <div class="flex justify-between text-xs mb-1"><span class="font-semibold">${nama}</span><span>${pct}%</span></div>
+                    <div class="w-full bg-gray-700 rounded-full h-2"><div class="progress-bar bg-${color}-500 h-2 rounded-full" style="width: ${pct}%"></div></div></div>`;
+            }).join('');
+        }
+
+        function renderChart(canvasId, data, colors) {
+            const ctx = document.getElementById(canvasId);
+            if (!ctx) return;
+            const labels = data.map(d => getNama(d) || 'Unknown');
+            const targets = data.map(d => parseNum(getTarget(d)));
+            const realisasi = data.map(d => parseNum(getRealisasi(d)));
+            let chartInstance = Chart.getChart(canvasId);
+            if (chartInstance) chartInstance.destroy();
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Target', data: targets, backgroundColor: 'rgba(100, 100, 100, 0.4)', borderColor: '#999', borderWidth: 1, datalabels: { anchor: 'end', align: 'top', color: '#aaa', font: { weight: 'bold', size: 10 }, formatter: (v) => v > 1000 ? (v/1000000).toFixed(1)+'M' : v } },
+                        { label: 'Realisasi', data: realisasi, backgroundColor: colors[0], borderColor: colors[1], borderWidth: 2, datalabels: { anchor: 'end', align: 'top', color: '#fff', font: { weight: 'bold', size: 11 }, formatter: (v) => v > 1000 ? (v/1000000).toFixed(1)+'M' : v } }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#aaa' } }, x: { grid: { display: false }, ticks: { color: '#fff' } } }, plugins: { legend: { labels: { color: '#fff' } } } }
+            });
+        }
+
+        function runExpertAI() {
+            const container = document.getElementById('aiHomeContent');
+            container.innerHTML = `<div class="bg-green-900/30 border-l-4 border-green-400 p-4 rounded"><h4 class="font-bold text-green-400"><i class="fas fa-check-circle mr-2"></i>Status: OK</h4><p class="text-xs mt-2">Sistem berjalan normal. Silakan isi data di Google Sheet.</p></div>`;
+        }
+
+        // INIT
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('inputSheetUrl').value = SHEET_URL;
+            loadSheetData();
+        });
+    </script>
+</body>
+</html>
